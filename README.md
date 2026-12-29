@@ -1,24 +1,28 @@
 # Qwen4-35B-A3B on wave83
 
 Qwen4 runs on wave83 at 8-bit, split between the graphics card (VRAM) and system RAM, and can work through tasks with
-tools. Both example workloads passed every time, in 10 runs: with the whole RTX A6000 (48 GB), and with the server limited
-to 24 GB of it, the size of an RTX A5000. On the whole A6000 it writes about twice as fast as the DGX Spark does.
+tools. When the model doesn't fit in VRAM, system RAM holds the rest. Both example workloads passed every time, in 18
+runs: with the whole RTX A6000 (48 GB), and with the server limited to 24 GB of it (the size of an RTX A5000), 12 GB and
+8 GB. On the whole A6000 it writes about twice as fast as the DGX Spark does.
 
-Measured on 2026-12-28 with the A6000 in wave83's PCIe gen4 x16 slot.
+Measured on 2026-12-28 and 29 with the A6000 in wave83's PCIe gen4 x16 slot.
 
 ## Memory used, memory needed, and traffic between them
 
 | | Whole card, 48 GB | Limited to 24 GB | Limited to 12 GB | Limited to 8 GB |
 |---|---|---|---|---|
-| VRAM the model uses | 37.9 GiB | 21.4 GiB | 9.4 GiB | 5.4 GiB |
-| RAM it uses when there is plenty | up to 9 GiB | up to 42 GiB | 37 GiB * | 37 GiB * |
+| VRAM the model uses | 37.9 GiB | 21.4 GiB | 9.2 GiB | 5.2 GiB |
+| RAM it uses when there is plenty | 3 to 9 GiB | 37 to 42 GiB | 37 to 38 GiB | 37 to 39 GiB |
 | **RAM it needs for full speed** | **4 GiB** | **40 GiB** | not measured | not measured |
-| **RAM to card**, per token written | 2.4 MB | 30 MB | 39 MB * | 80 MB * |
-| **Card to RAM**, per token written | 1.9 MB | 5 MB | 6 MB * | 10 MB * |
-| Writing | 105 tokens/s | 55 tokens/s | 40 tokens/s * | 27 tokens/s * |
+| **RAM to card**, per token written | 2.5 MB | 30 to 37 MB | 47 to 53 MB | 92 MB |
+| **Card to RAM**, per token written | 1.9 MB | 5 to 6 MB | 7 MB | 11 MB |
+| Writing | 103 to 105 tokens/s | 52 to 56 tokens/s | 34 to 36 tokens/s | 24 tokens/s |
 | Reading new text, 2,048 tokens at once * | 4,500 tokens/s | 1,000 tokens/s | 760 tokens/s | 680 tokens/s |
 
 \* From a short speed test. The other figures come from the workloads.
+
+With less than 48 GB, 32 GiB of the RAM is the part of the model that doesn't fit on the card. The rest is the server and
+the parts of the lookup table in use, which vary from run to run.
 
 At 24 GB of VRAM the model also runs with less RAM, but slower, because experts then have to come from the SSD: 10% slower
 writing with 32 GiB, about 40% slower with 24 or 16 GiB.
@@ -31,10 +35,14 @@ Totals for whole tasks:
 | `incident` | 48 GB | passed | 44 s | 4,078 | 11 GB | 11 GB |
 | `bugfix` | 24 GB | passed | 160 s | 7,598 | 391 GB | 58 GB |
 | `incident` | 24 GB | passed | 114 s | 5,078 | 265 GB | 41 GB |
+| `bugfix` | 12 GB | passed | 197 s | 6,183 | 485 GB | 65 GB |
+| `incident` | 12 GB | passed | 90 s | 2,149 | 323 GB | 41 GB |
+| `bugfix` | 8 GB | passed | 367 s | 8,251 | 929 GB | 116 GB |
+| `incident` | 8 GB | passed | 150 s | 2,974 | 465 GB | 58 GB |
 
 The model takes a different route each time: `bugfix` on the whole card took 162 s in this run and 44 s in another. So
-compare speeds rather than times. Full numbers and transcripts are in `results/`. The other 6 runs were these four with
-RAM limited to what the first table says is needed, and a repeat of both on the whole card.
+compare speeds rather than times. Full numbers and transcripts are in `results/`. The other 10 runs were the 48 and 24 GB
+ones with RAM limited to what the first table says is needed, and 6 repeats without that limit.
 
 ## What sits where
 
@@ -44,7 +52,7 @@ RAM limited to what the first table says is needed, and a repeat of both on the 
 | Other weights | 2.4 GiB | VRAM | VRAM |
 | One conversation of up to 65,536 tokens | 1.6 GiB | VRAM | VRAM |
 | Work buffers | 1 GiB | VRAM | VRAM |
-| Lookup table | 20.3 GiB | SSD; the parts in use are kept in RAM, about 5 GiB in the workloads | same |
+| Lookup table | 20.3 GiB | SSD; the parts in use are kept in RAM, 2 to 6 GiB in the workloads | same |
 | Server and saved conversations | 2 to 4 GiB | RAM | RAM |
 
 At 24 GB, 94% of the experts a token needs are already on the card. The rest are copied over or computed by the CPU.
@@ -70,10 +78,10 @@ The DGX Spark has a Blackwell chip and serves the same model in NVFP4 (4-bit exp
 | | A6000, 8-bit | A6000 limited to 24 GB, 8-bit | DGX Spark, NVFP4 |
 |---|---|---|---|
 | Writing, same 6 prompts | 101 tokens/s | 60 tokens/s | 45 tokens/s |
-| Writing, in the workloads | 103 to 105 tokens/s | 54 to 56 tokens/s | 54 to 58 tokens/s |
+| Writing, in the workloads | 103 to 105 tokens/s | 52 to 56 tokens/s | 54 to 58 tokens/s |
 | Reading 8,000 new tokens | 1.9 s | 6.5 s | 2.1 s |
 | `bugfix`, `incident` | both passed | both passed | both passed |
-| Memory in use | 38 GiB VRAM, 3 to 9 GiB RAM | 21 GiB VRAM, 39 to 42 GiB RAM | 84.5 GiB, shared by CPU and GPU |
+| Memory in use | 38 GiB VRAM, 3 to 9 GiB RAM | 21 GiB VRAM, 37 to 42 GiB RAM | 84.5 GiB, shared by CPU and GPU |
 
 The model itself is smaller on the Spark, 43.4 GiB against 55.0 GiB without the draft layers. The Spark has more memory in
 use because its server reserves room for up to 44 conversations at once. The one here holds a single one.

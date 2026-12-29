@@ -1,0 +1,69 @@
+{
+  "workload": "bugfix",
+  "passed": true,
+  "checks": {
+    "project tests: OK (Ran 22 tests)": true,
+    "hidden tests: OK (Ran 11 tests)": true
+  },
+  "effort": "low",
+  "server": {
+    "vram_limit_MiB": 8192,
+    "context_tokens": 65536.0,
+    "expert_cache_MiB": 265.0,
+    "cpu_share": 0.9
+  },
+  "date": "2026-12-29 02:52",
+  "seconds": 367.0,
+  "turns": 14,
+  "tokens_read": 5691,
+  "tokens_reused_from_cache": 98135,
+  "tokens_written": 8251,
+  "largest_context": 13929,
+  "drafted": 0,
+  "drafts_accepted": 0,
+  "vram_GiB": {
+    "model_server": 5.21,
+    "whole_card": 7.63,
+    "card_size": 47.99
+  },
+  "ram_GiB": {
+    "model_server": 36.84,
+    "of_which_model_file": 34.87,
+    "lowest_available": 55.74,
+    "installed": 62.54
+  },
+  "pcie": {
+    "gpu": "NVIDIA RTX A6000",
+    "pcie_gen": 4,
+    "pcie_lanes": 16,
+    "total_ram_to_gpu_GB": 928.67,
+    "total_gpu_to_ram_GB": 115.91,
+    "reading": {
+      "tokens": 5691,
+      "seconds": 21.6,
+      "tokens_per_s": 263.8,
+      "ram_to_gpu_GB": 167.98,
+      "gpu_to_ram_GB": 20.57,
+      "ram_to_gpu_MB_per_token": 29.52,
+      "gpu_to_ram_MB_per_token": 3.61,
+      "ram_to_gpu_MB_per_s": 7786
+    },
+    "writing": {
+      "tokens": 8251,
+      "seconds": 344.2,
+      "tokens_per_s": 24.0,
+      "ram_to_gpu_GB": 760.61,
+      "gpu_to_ram_GB": 95.32,
+      "ram_to_gpu_MB_per_token": 92.18,
+      "gpu_to_ram_MB_per_token": 11.55,
+      "ram_to_gpu_MB_per_s": 2210
+    },
+    "background_subtracted_MB_per_s": [
+      122.2,
+      13.6
+    ],
+    "counter_reliable": true
+  },
+  "disk_read_GB": 0.19,
+  "answer": "All fixed and verified \u2014 the full suite passes (22/22) and the extra README-behavior checks pass. Bugs fixed:\n\n1. **`backoff.py`**: `delay` used `factor ** attempt`, so the first retry waited `base \u00d7 factor` instead of `base`; now `factor ** (attempt - 1)`.\n2. **`cron.py`**: field ranges excluded their last value (`range(first, last, step)`); ranges now include both ends (`last + 1`).\n3. **`cron.py`**: day-of-week matching used `t.weekday()` (Mon=0), misaligning cron's 1=Monday and 0/7=Sunday; now `t.isoweekday() % 7`.\n4. **`cron.py`**: when both day-of-month and day-of-week were restricted, it required *both* to match (`day and weekday`); README says *either* \u2192 `day or weekday`.\n5. **`cron.py`**: skipping a non-matching hour kept the current minute, so a start like 8:41 would blow through the whole 9-o'clock hour and never find the :05 match; now it resets to the smallest matching minute. Also `any_day`/`any_weekday` only detected a literal `*` \u2014 now they check whether the parsed set covers the full field range.\n6. **`store.py`**: `claim()` ordered by `run_at, priority DESC, id` (age-first); spec is urgency-first \u2192 `priority DESC, run_at, id`.\n7. **`store.py`**: `release_expired()` re-queued jobs with *valid* leases (`lease_until > now`) and kept expired ones; condition flipped to `lease_until <= now`.\n8. **`worker.py`**: the attempt limit used `>` instead of `>=`, so `max_attempts=3` actually ran the job 4 times before marking it `dead`."
+}

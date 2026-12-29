@@ -1,0 +1,75 @@
+{
+  "workload": "incident",
+  "passed": true,
+  "checks": {
+    "affected_cameras = ['cam03', 'cam05', 'cam08', 'cam12', 'cam15']": true,
+    "lost_segments = 108": true,
+    "first_lost = 02:14": true,
+    "last_lost = 02:51": true,
+    "volume = /data2": true,
+    "culprit_job = archive-sync": true,
+    "change_date = 2026-12-18": true,
+    "unrelated_lost_segments = 2": true
+  },
+  "effort": "low",
+  "server": {
+    "vram_limit_MiB": 12282,
+    "context_tokens": 65536.0,
+    "expert_cache_MiB": 4355.0,
+    "cpu_share": 0.9
+  },
+  "date": "2026-12-29 02:45",
+  "seconds": 90.0,
+  "turns": 12,
+  "tokens_read": 12961,
+  "tokens_reused_from_cache": 102324,
+  "tokens_written": 2149,
+  "largest_context": 15488,
+  "drafted": 0,
+  "drafts_accepted": 0,
+  "vram_GiB": {
+    "model_server": 9.21,
+    "whole_card": 11.63,
+    "card_size": 47.99
+  },
+  "ram_GiB": {
+    "model_server": 38.1,
+    "of_which_model_file": 34.92,
+    "lowest_available": 54.47,
+    "installed": 62.54
+  },
+  "pcie": {
+    "gpu": "NVIDIA RTX A6000",
+    "pcie_gen": 4,
+    "pcie_lanes": 16,
+    "total_ram_to_gpu_GB": 323.22,
+    "total_gpu_to_ram_GB": 41.37,
+    "reading": {
+      "tokens": 12961,
+      "seconds": 25.6,
+      "tokens_per_s": 506.4,
+      "ram_to_gpu_GB": 209.55,
+      "gpu_to_ram_GB": 25.5,
+      "ram_to_gpu_MB_per_token": 16.17,
+      "gpu_to_ram_MB_per_token": 1.97,
+      "ram_to_gpu_MB_per_s": 8187
+    },
+    "writing": {
+      "tokens": 2149,
+      "seconds": 63.7,
+      "tokens_per_s": 33.7,
+      "ram_to_gpu_GB": 113.6,
+      "gpu_to_ram_GB": 15.86,
+      "ram_to_gpu_MB_per_token": 52.86,
+      "gpu_to_ram_MB_per_token": 7.38,
+      "ram_to_gpu_MB_per_s": 1783
+    },
+    "background_subtracted_MB_per_s": [
+      122.3,
+      13.6
+    ],
+    "counter_reliable": true
+  },
+  "disk_read_GB": 0.12,
+  "answer": "Findings are written to `report.json` and all numbers are cross-checked.\n\n## Incident summary\n\nThe main incident was caused by the **archive-sync** job, which marco moved on **2026-12-18** from `05:30` (with `ionice -c3`) to `02:10` (without `ionice`, with `--verify`). On the night of 2026-12-20 it ran 02:10\u201302:53, hammering the **/data2** volume (disk.log shows sdb jumping from ~10% util / ~4 ms await to ~99\u2013100% util and 1\u20132.5 second waits for exactly that window). The saturated write queue caused **108 segment losses** on the five cameras recording to /data2 \u2014 **cam03, cam05, cam08, cam12, cam15** \u2014 with lost segment start times from **02:14 to 02:51**.\n\nSeparately, **2 segments** (cam11, 03:32 and 03:33, \"no stream\") were lost for a different reason: cam11's switch port went down at 03:31 and the camera rebooted after an automatic firmware update \u2014 unrelated to the disk saturation.\n\nNotable red herrings that did *not* cause losses: the motion-index change (12-17) and log-rotate retention change (12-11), both harmless, and the numerous \"slow write\" WARN lines, which were delays but the segments were still saved. Total ERROR count (110) matches the daily_summary for 2026-12-20.\n\nRecommendation: move archive-sync back to a low-traffic window outside recording hours and/or keep it running under `ionice -c3` so it never competes with camera writes."
+}

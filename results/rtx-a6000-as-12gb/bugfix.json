@@ -1,0 +1,69 @@
+{
+  "workload": "bugfix",
+  "passed": true,
+  "checks": {
+    "project tests: OK (Ran 22 tests)": true,
+    "hidden tests: OK (Ran 11 tests)": true
+  },
+  "effort": "low",
+  "server": {
+    "vram_limit_MiB": 12282,
+    "context_tokens": 65536.0,
+    "expert_cache_MiB": 4355.0,
+    "cpu_share": 0.9
+  },
+  "date": "2026-12-29 02:44",
+  "seconds": 196.6,
+  "turns": 11,
+  "tokens_read": 7752,
+  "tokens_reused_from_cache": 78595,
+  "tokens_written": 6183,
+  "largest_context": 13925,
+  "drafted": 0,
+  "drafts_accepted": 0,
+  "vram_GiB": {
+    "model_server": 9.21,
+    "whole_card": 11.63,
+    "card_size": 47.99
+  },
+  "ram_GiB": {
+    "model_server": 36.5,
+    "of_which_model_file": 34.79,
+    "lowest_available": 55.92,
+    "installed": 62.54
+  },
+  "pcie": {
+    "gpu": "NVIDIA RTX A6000",
+    "pcie_gen": 4,
+    "pcie_lanes": 16,
+    "total_ram_to_gpu_GB": 485.23,
+    "total_gpu_to_ram_GB": 64.69,
+    "reading": {
+      "tokens": 7752,
+      "seconds": 22.6,
+      "tokens_per_s": 343.2,
+      "ram_to_gpu_GB": 191.7,
+      "gpu_to_ram_GB": 22.68,
+      "ram_to_gpu_MB_per_token": 24.73,
+      "gpu_to_ram_MB_per_token": 2.93,
+      "ram_to_gpu_MB_per_s": 8486
+    },
+    "writing": {
+      "tokens": 6183,
+      "seconds": 173.0,
+      "tokens_per_s": 35.7,
+      "ram_to_gpu_GB": 293.49,
+      "gpu_to_ram_GB": 42.0,
+      "ram_to_gpu_MB_per_token": 47.47,
+      "gpu_to_ram_MB_per_token": 6.79,
+      "ram_to_gpu_MB_per_s": 1697
+    },
+    "background_subtracted_MB_per_s": [
+      122.6,
+      13.6
+    ],
+    "counter_reliable": true
+  },
+  "disk_read_GB": 0.38,
+  "answer": "All 22 tests pass (and `tests/` is untouched). I verified extra behaviours by hand (cron OR-semantics, `*/15`, `10-40/10`, weekday 0/7, priority/run_at/id tie-break, lease expiry, retry backoff sequence, `max_attempts=1`, bad-field rejection).\n\nBugs fixed:\n\n1. **`backoff.delay`** \u2014 used `base * factor ** attempt`, making the first retry `base*factor`; now `base * factor ** (attempt - 1)` so retry 1 waits `base`.\n2. **`cron._parse_field`** \u2014 `range(first, last, step)` dropped the range's upper end; now `range(first, last + 1, step)` so `9-17` and `10-40/10` include both ends.\n3. **`cron` weekday matching** \u2014 compared against `datetime.weekday()` (Mon=0), off by one from cron's Sun=0 numbering; now uses `isoweekday() % 7` (0 and 7 = Sunday).\n4. **`cron._day_matches`** \u2014 required *both* day-of-month and day-of-week to match; standard cron runs when *either* matches, now `day or weekday` (and the \"is the field unrestricted\" test is based on the parsed values covering the whole range, not on the literal `\"*\"` text).\n5. **`cron.next_after`** \u2014 skipping a non-matching hour added exactly one hour, which could jump past valid minutes later in the day (e.g. `5 9 * * *` from 7:40 \u2192 next day); now it jumps to the top of the next hour (`replace(minute=0) + 1h`) so minutes are re-scanned.\n6. **`store.claim`** \u2014 ordered by `run_at, priority DESC, id`, letting the oldest job beat more urgent ones; now `priority DESC, run_at, id`.\n7. **`store.release_expired`** \u2014 requeued running jobs whose lease was still in the future (`lease_until > now`), handing out leased jobs twice; now requeues only expired leases (`lease_until <= now`).\n8. **`worker.run_once`** \u2014 buried a job only after `attempts > max_attempts`, i.e. one attempt too many; now `>=`, so a job is tried `max_attempts` times in total before becoming `dead`."
+}
