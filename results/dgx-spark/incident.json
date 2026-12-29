@@ -1,0 +1,34 @@
+{
+  "workload": "incident",
+  "passed": true,
+  "checks": {
+    "affected_cameras = ['cam03', 'cam05', 'cam08', 'cam12', 'cam15']": true,
+    "lost_segments = 108": true,
+    "first_lost = 02:14": true,
+    "last_lost = 02:51": true,
+    "volume = /data2": true,
+    "culprit_job = archive-sync": true,
+    "change_date = 2026-12-18": true,
+    "unrelated_lost_segments = 2": true
+  },
+  "effort": "low",
+  "server": null,
+  "date": "2026-12-28 23:14",
+  "seconds": 119.7,
+  "turns": 11,
+  "tokens_read": 17629,
+  "tokens_written": 6453,
+  "tokens_reused_from_cache": 137336,
+  "largest_context": 24082,
+  "reading": {
+    "tokens": 17629,
+    "seconds": 6.2,
+    "tokens_per_s": 2834.9
+  },
+  "writing": {
+    "tokens": 6453,
+    "seconds": 111.9,
+    "tokens_per_s": 57.7
+  },
+  "answer": "## Incident summary\n\n**Main incident \u2014 `/data2` saturation (108 segments lost):** On the night of 2026-12-20, the `archive-sync` job ran from 02:10 to 02:53 and drove `/data2` (sdb) to 98\u2013100% utilisation with ~150\u2013175 MB/s throughput and write waits of 1\u20132.5 seconds. The recorder's write queue filled and 108 segments were lost with \"write queue full\" between segment starts 02:14 and 02:51, affecting exactly the five cameras stored on `/data2`: cam03, cam05, cam08, cam12, cam15. The root cause was the crontab change on **2026-12-18**, when marco moved `archive-sync` from `30 5 * * *` to `10 2 * * *` and added `--verify` \u2014 placing the heavy I/O job right in the middle of the recording night (and dropping the original `ionice -c3` idle priority). Note the same job change also explains the 88 losses on 12-19, its first night in effect.\n\n**Unrelated losses (2 segments):** cam11 lost segments 03:32 and 03:33 (\"no stream\") because the camera rebooted after an automatic firmware update \u2014 the switch log shows Gi0/11 link down at 03:31:35 and up at 03:33:40. This has a different cause and was counted separately.\n\n**Verification:** recorder.log contains 6720 lines (6507 saved + 110 ERROR), matching daily_summary.csv's 110 lost for 2026-12-20; the 108 queue-full losses break down as cam03\u00d720, cam05\u00d722, cam08\u00d721, cam12\u00d722, cam15\u00d723, all within the archive-sync window, while `disk.log` shows `/data1` and `/data3` never exceeded 6 ms await all night.\n\n**Recommendation (in report.json):** reschedule `archive-sync` outside the recording window and/or restore the `ionice -c3` idle-I/O throttling so it can never starve camera writes."
+}

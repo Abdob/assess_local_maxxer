@@ -1,0 +1,7 @@
+# Large or machine-specific: recreated by setup.sh
+/models/
+/runtime/
+/.venv/
+/logs/
+__pycache__/
+*.pyc

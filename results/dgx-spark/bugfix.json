@@ -1,0 +1,28 @@
+{
+  "workload": "bugfix",
+  "passed": true,
+  "checks": {
+    "project tests: OK (Ran 22 tests)": true,
+    "hidden tests: OK (Ran 11 tests)": true
+  },
+  "effort": "low",
+  "server": null,
+  "date": "2026-12-28 23:12",
+  "seconds": 118.8,
+  "turns": 9,
+  "tokens_read": 6634,
+  "tokens_written": 6215,
+  "tokens_reused_from_cache": 52754,
+  "largest_context": 12849,
+  "reading": {
+    "tokens": 6634,
+    "seconds": 2.8,
+    "tokens_per_s": 2405.9
+  },
+  "writing": {
+    "tokens": 6215,
+    "seconds": 114.7,
+    "tokens_per_s": 54.2
+  },
+  "answer": "Everything works. The full test suite passes (22/22), and edge-case checks (steps, weekday lists, priority/age/id ordering, lease validity) behave per the README.\n\n## Bugs fixed\n\n1. **`tinyq/backoff.py`** \u2014 `delay()` used `factor ** attempt`, making the first retry wait `base * factor` instead of `base`; changed to `factor ** (attempt - 1)`.\n2. **`tinyq/cron.py`** \u2014 `_parse_field` built ranges with `range(first, last, step)`, excluding the upper bound; changed to `range(first, last + 1, step)` so ranges/steps include both ends.\n3. **`tinyq/cron.py`** \u2014 day-of-week values were mapped with `d % 7`, which treats cron 1 (Monday) as Python's Tuesday; fixed with `(d + 6) % 7` so cron 0 and 7 are both Sunday and 1 is Monday.\n4. **`tinyq/cron.py`** \u2014 `_day_matches` required both day-of-month and day-of-week to match (`day and weekday`); standard cron semantics run when *either* matches (`day or weekday`).\n5. **`tinyq/cron.py`** \u2014 `next_after` advanced past a non-matching hour without resetting minutes, skipping earlier minutes of later matching hours (e.g. `5 9 * * *` from 7:41 returned the next day); now resets the minute to 0 when skipping an hour.\n6. **`tinyq/store.py`** \u2014 `claim()` ordered by `run_at, priority DESC, id` instead of `priority DESC, run_at, id`, so age beat priority; fixed the ordering to priority, then earliest run_at, then lowest id.\n7. **`tinyq/store.py`** \u2014 `release_expired()` used `lease_until > ?` (releasing still-valid leases and keeping expired ones), re-queueing actively leased jobs; changed to `lease_until <= ?`.\n8. **`tinyq/worker.py`** \u2014 the dead-job check used `attempts > max_attempts`, allowing one extra retry; changed to `attempts >= max_attempts` so a job dies after exactly `max_attempts` total tries."
+}

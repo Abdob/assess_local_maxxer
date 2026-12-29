@@ -1,0 +1,69 @@
+{
+  "workload": "bugfix",
+  "passed": true,
+  "checks": {
+    "project tests: OK (Ran 22 tests)": true,
+    "hidden tests: OK (Ran 11 tests)": true
+  },
+  "effort": "low",
+  "server": {
+    "vram_limit_MiB": 24564,
+    "context_tokens": 65536.0,
+    "expert_cache_MiB": 16868.0,
+    "cpu_share": 0.5
+  },
+  "date": "2026-12-28 22:40",
+  "seconds": 159.5,
+  "turns": 13,
+  "tokens_read": 10847,
+  "tokens_reused_from_cache": 109681,
+  "tokens_written": 7598,
+  "largest_context": 18433,
+  "drafted": 0,
+  "drafts_accepted": 0,
+  "vram_GiB": {
+    "model_server": 21.42,
+    "whole_card": 23.62,
+    "card_size": 47.99
+  },
+  "ram_GiB": {
+    "model_server": 39.29,
+    "of_which_model_file": 37.83,
+    "lowest_available": 57.01,
+    "installed": 62.54
+  },
+  "pcie": {
+    "gpu": "NVIDIA RTX A6000",
+    "pcie_gen": 4,
+    "pcie_lanes": 16,
+    "total_ram_to_gpu_GB": 390.7,
+    "total_gpu_to_ram_GB": 57.56,
+    "reading": {
+      "tokens": 10847,
+      "seconds": 21.7,
+      "tokens_per_s": 500.7,
+      "ram_to_gpu_GB": 165.37,
+      "gpu_to_ram_GB": 20.34,
+      "ram_to_gpu_MB_per_token": 15.25,
+      "gpu_to_ram_MB_per_token": 1.87,
+      "ram_to_gpu_MB_per_s": 7633
+    },
+    "writing": {
+      "tokens": 7598,
+      "seconds": 136.8,
+      "tokens_per_s": 55.6,
+      "ram_to_gpu_GB": 225.26,
+      "gpu_to_ram_GB": 37.21,
+      "ram_to_gpu_MB_per_token": 29.65,
+      "gpu_to_ram_MB_per_token": 4.9,
+      "ram_to_gpu_MB_per_s": 1647
+    },
+    "background_subtracted_MB_per_s": [
+      122.1,
+      13.7
+    ],
+    "counter_reliable": true
+  },
+  "disk_read_GB": 0.14,
+  "answer": "All 22 tests pass, plus my own spec-based checks (backoff curves, cron ranges/steps/lists, 0 and 7 as Sunday, DOM-or-DOW, leap-year and year rollover, priority/lease ordering, retry-to-dead counting). No files under `tests/` were touched.\n\n**Bugs fixed (one line each):**\n\n1. `tinyq/backoff.py` \u2014 `delay()` used `factor ** attempt`, so the first retry waited `base*factor`; changed to `factor ** (attempt - 1)` so attempt 1 waits `base`.\n2. `tinyq/cron.py` `_parse_field` \u2014 `range(first, last, step)` excluded the range's upper bound; changed to `range(first, last + 1, step)` so ranges/steps include both ends.\n3. `tinyq/cron.py` `_day_matches` \u2014 compared `t.weekday()` (Mon=0\u2026Sun=6) directly against cron weekday numbers; now mapped with `(t.weekday() + 1) % 7` so 0/7 = Sunday and 1 = Monday.\n4. `tinyq/cron.py` `_day_matches` \u2014 required day-of-month *and* day-of-week to match when both are restricted; standard cron runs when *either* matches (`day or weekday`).\n5. `tinyq/cron.py` `next_after` \u2014 skipped a non-matching hour with `t += timedelta(hours=1)`, keeping the minutes and drifting past the match; now jumps to the next hour boundary (`t.replace(minute=0) + timedelta(hours=1)`).\n6. `tinyq/store.py` `claim` \u2014 ordered by `run_at, priority DESC, id`, so age beat urgency; changed to `priority DESC, run_at, id` (most urgent: highest priority, then earliest, then lowest id).\n7. `tinyq/store.py` `release_expired` \u2014 released leases with `lease_until > now` (i.e. still-valid leases, and never expired ones); changed to `lease_until <= now` so expired leases become ready again.\n8. `tinyq/worker.py` `run_once` \u2014 buried a job only when `attempts > max_attempts`, giving one extra try; changed to `>=` so it dies after `max_attempts` total tries."
+}

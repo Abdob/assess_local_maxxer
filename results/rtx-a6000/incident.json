@@ -1,0 +1,75 @@
+{
+  "workload": "incident",
+  "passed": true,
+  "checks": {
+    "affected_cameras = ['cam03', 'cam05', 'cam08', 'cam12', 'cam15']": true,
+    "lost_segments = 108": true,
+    "first_lost = 02:14": true,
+    "last_lost = 02:51": true,
+    "volume = /data2": true,
+    "culprit_job = archive-sync": true,
+    "change_date = 2026-12-18": true,
+    "unrelated_lost_segments = 2": true
+  },
+  "effort": "low",
+  "server": {
+    "vram_limit_MiB": null,
+    "context_tokens": 65536.0,
+    "expert_cache_MiB": null,
+    "cpu_share": null
+  },
+  "date": "2026-12-28 22:37",
+  "seconds": 44.4,
+  "turns": 13,
+  "tokens_read": 12629,
+  "tokens_reused_from_cache": 124257,
+  "tokens_written": 4078,
+  "largest_context": 16722,
+  "drafted": 2232,
+  "drafts_accepted": 1837,
+  "vram_GiB": {
+    "model_server": 37.89,
+    "whole_card": 40.09,
+    "card_size": 47.99
+  },
+  "ram_GiB": {
+    "model_server": 9.17,
+    "of_which_model_file": 5.45,
+    "lowest_available": 55.05,
+    "installed": 62.54
+  },
+  "pcie": {
+    "gpu": "NVIDIA RTX A6000",
+    "pcie_gen": 4,
+    "pcie_lanes": 16,
+    "total_ram_to_gpu_GB": 11.03,
+    "total_gpu_to_ram_GB": 10.8,
+    "reading": {
+      "tokens": 12629,
+      "seconds": 4.2,
+      "tokens_per_s": 2999.4,
+      "ram_to_gpu_GB": 0.98,
+      "gpu_to_ram_GB": 2.85,
+      "ram_to_gpu_MB_per_token": 0.08,
+      "gpu_to_ram_MB_per_token": 0.23,
+      "ram_to_gpu_MB_per_s": 234
+    },
+    "writing": {
+      "tokens": 4078,
+      "seconds": 39.4,
+      "tokens_per_s": 103.4,
+      "ram_to_gpu_GB": 10.04,
+      "gpu_to_ram_GB": 7.94,
+      "ram_to_gpu_MB_per_token": 2.46,
+      "gpu_to_ram_MB_per_token": 1.95,
+      "ram_to_gpu_MB_per_s": 255
+    },
+    "background_subtracted_MB_per_s": [
+      123.2,
+      13.8
+    ],
+    "counter_reliable": true
+  },
+  "disk_read_GB": 0.09,
+  "answer": "**Incident summary (night of 2026-12-20)**\n\nOn 2026-12-18 at 16:42, marco changed the `archive-sync` cron job from `30 5 * * * ionice -c3 archive-sync /data2 nas:/archive` to `10 2 * * * archive-sync --verify /data2 nas:/archive` \u2014 moving it to 02:10 (right in the middle of recording), dropping the `ionice -c3` idle-IO priority and adding a full `--verify` pass. From that night onward (`cron.log` shows archive-sync starting at 02:10 on both 12-19 and 12-20), the verify pass saturated the `/data2` volume: `disk.log` shows /data2 at 98\u2013100 % util with await spiking from a 4\u20136 ms baseline to 1200\u20132500 ms for exactly 02:10\u201302:53, while /data1 and /data3 never exceeded 15 %. The kernel logged `recorder` tasks blocked >120 s waiting on `sdb` (/data2), and the recorder's write queue filled.\n\nThe result was 108 permanently lost segments (`ERROR \u2026 lost: write queue full`) on the five /data2 cameras \u2014 **cam03, cam05, cam08, cam12, cam15** \u2014 from segment **02:14** to **02:51**, preceded by ~90 minutes of \"slow write\" WARNs on the same cameras. Total losses that night were 110, matching `daily_summary.csv` (6720 lines = 110 errors + 6610 saved), so nothing is hidden.\n\nCounted separately: **2 unrelated losses** \u2014 cam11 at 03:32 and 03:33 (`lost: no stream`), caused by the camera rebooting after an automatic firmware update (switch.log: Gi0/11 link down 03:31:35, \"rebooted after automatic firmware update 4.2.1\"). The 12-17 `motion-index` thread change and the 12-11 log-rotate change were red herrings: /data1 stayed at \u226415 % util and no segments were lost on it.\n\nFindings written to `report.json` (validated as parseable JSON with exactly the nine required keys)."
+}
